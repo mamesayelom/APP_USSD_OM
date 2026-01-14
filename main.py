@@ -25,9 +25,76 @@ def Dons_et_cotisations():
 def Banques():
     print("vide")
 
-solde=100000
+
+import json
+from datetime import datetime
 code_secret="1234"
-Liste_transferts=[]
+#Fonction qui permet de creer le fichier historiques_transactions.json
+def creer_historiques_transactions():
+    with open("historiques_transactions.json","w",encoding="utf-8") as f:
+        json.dump([],f,indent=4,ensure_ascii=False)
+    return []
+#Fonction qui permet de charger le fichier historiques_transactions.json
+def charger_transactions():
+    try:
+        with open("historiques_transactions.json","r",encoding="utf-8") as f:
+            transactions=json.load(f)
+        return transactions
+    except FileNotFoundError:
+        return creer_historiques_transactions()
+    except json.JSONDecodeError:
+        return creer_historiques_transactions()
+   
+#Fonction qui permet de sauvegarder une transaction
+def sauvegarde_transactions(transaction):
+    with open("historiques_transactions.json","w",encoding="utf-8") as f:
+        json.dump(transaction,f,indent=4,ensure_ascii=False)
+    
+#Fonction qui permet de creer le fichier solde.json pour le solde initial
+def creer_solde_initial():
+    solde = {
+    "solde_ini":100000
+    }
+    with open("solde.json","w",encoding="utf-8") as fichier:
+        json.dump(solde,fichier,indent=4,ensure_ascii=False)
+    return solde
+
+#Fonction qui charge le fichier
+def charger_solde():
+    try:
+        with open("solde.json","r",encoding="utf-8") as fichier:
+            solde=json.load(fichier)
+            return solde
+    except FileNotFoundError:
+        return creer_solde_initial()    
+    except json.JSONDecodeError:
+        return creer_solde_initial()
+
+solde_ini=charger_solde()
+solde=solde_ini["solde_ini"]
+
+#Fonction qui permet de sauvegarder les modifications
+def persister_solde(solde):
+    with open("solde.json","w",encoding="utf-8") as f:
+        json.dump(solde,f,indent=4,ensure_ascii=False)
+
+#Fonction qui permet d'accrediter le solde quand on annule le dernier transfert
+def accrediter_solde(montant):
+    global solde
+    solde= solde + montant
+    solde_persister={
+        "solde_ini":solde
+    }
+    persister_solde(solde_persister)
+
+#Fonction qui permet de debiter le solde apres chaque transaction
+def debiter_solde(montant):
+    global solde
+    solde= solde - montant
+    solde_persister={
+        "solde_ini":solde
+    }
+    persister_solde(solde_persister)
 
 #Fonction pour le menu principal
 def Faire_un_choix():
@@ -68,11 +135,13 @@ def Verif_code_pin(fonction,message):
                 fonction()
                 return Menu_principal()
             else:
-                print("le code saisi est incorrect")   
+                print("le code saisi est incorrect") 
 
 #Fonction qui nous permet de verifier le solde compte Orange money
 def Solde_compte_Orange_Money():
-    print(f"Votre solde compte orange money est de : {solde}F")
+    solde=charger_solde()
+    solde_ini=solde["solde_ini"]
+    print(f"Votre solde compte orange money est de : {solde_ini} F")
 
 #Fonction qui permet d'afficher le sous menu quand on clique sur consulter mes soldes.  
 def Solde():
@@ -110,7 +179,8 @@ def saisi_montant():
                 choix=Faire_un_choix()
                 match choix:
                     case 1:
-                        solde=solde-montant
+                        debiter_solde(montant)
+                        # solde=solde-montant
                         return montant
                     case 0:
                         return Menu_principal()
@@ -128,11 +198,15 @@ def TransfertNational():
                 print(f"Vous avez effectué un transfert de {montant} FCFA vers le {num}")
                 print(f"Votre solde est de: {solde} FCFA")
                 transfert={
+                    "type":"Transfert",
                     "numero":num,
-                    "montant":montant
+                    "montant":montant,
+                    "statut":"envoyée",
+                    "date": datetime.now().strftime("%d/%m/%Y %H:%M:%S") #Transformer la date en texte
                 }
-                Liste_transferts.append(transfert)
-                print(Liste_transferts)
+                Liste_transactions=charger_transactions()
+                Liste_transactions.append(transfert)
+                sauvegarde_transactions(Liste_transactions)
                 return Menu_principal()
             else:
                 print("Veuillez saisir un numero orange ou kirene")
@@ -142,7 +216,8 @@ def TransfertNational():
 #Fonction qui permet d'annuler un transfert
 def Annuler_un_transfert_vers_un_compte_OM():
     global solde
-    if len(Liste_transferts)==0:
+    Liste_transactions=charger_transactions()
+    if len(Liste_transactions)==0:
         print("Auccun transfert n'a été effectué")
         return Menu_principal()
     else:
@@ -151,10 +226,13 @@ def Annuler_un_transfert_vers_un_compte_OM():
         choix=Faire_un_choix()
         match choix:
             case 1:
-                transfert=Liste_transferts[-1]
-                solde=solde+transfert["montant"]
-                Liste_transferts.remove(transfert)
-                print("Le transfere a ete annuler avec succes et votre solde est de: ",solde)
+                dernier_transaction=Liste_transactions[-1]
+                Liste_transactions.remove(dernier_transaction)
+                accrediter_solde(dernier_transaction["montant"])
+                dernier_transaction["statut"]="annulée"
+                Liste_transactions.append(dernier_transaction)
+                sauvegarde_transactions(Liste_transactions)
+                print("Le transfere a été annuler avec succes et votre solde est de: ",solde)
                 Retour_au_Menu_precedent()
                 choix_retour=Faire_un_choix()
                 match choix_retour:
@@ -196,7 +274,7 @@ def Transfert():
 #Fonction qui permet d'acheter du credit pour son propre numero
 def Credit_PourMonNuméro():
     montant=saisi_montant()
-    print(f"Vous avez acheter du credit a {montant} FCFA")
+    print(f"Vous avez acheter du credit à {montant} FCFA")
     print(f"Votre solde est de: {solde} FCFA")
 
 #Fonction qui permet d'acheter un pass internet   
