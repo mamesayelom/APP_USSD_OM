@@ -34,6 +34,7 @@ def creer_historiques_transactions():
     with open("historiques_transactions.json","w",encoding="utf-8") as f:
         json.dump([],f,indent=4,ensure_ascii=False)
     return []
+
 #Fonction qui permet de charger le fichier historiques_transactions.json
 def charger_transactions():
     try:
@@ -44,12 +45,28 @@ def charger_transactions():
         return creer_historiques_transactions()
     except json.JSONDecodeError:
         return creer_historiques_transactions()
-   
+
 #Fonction qui permet de sauvegarder une transaction
 def sauvegarde_transactions(transaction):
     with open("historiques_transactions.json","w",encoding="utf-8") as f:
         json.dump(transaction,f,indent=4,ensure_ascii=False)
-    
+
+# def creer_historique_achats_credits_et_pass():
+#     with open("historique_achats_credits_et_pass.json","w",encoding="utf-8") as f:
+#         json.dump([],f,ensure_ascii=False)
+#     return []
+# def charger_historique_achats_credits_et_pass():
+#     try:
+#         with open("historique_achats_credits_et_pass.json","r",encoding="utf-8") as f:
+#             historique_achats=json.load(f)
+#         return historique_achats
+#     except FileNotFoundError:
+#         return creer_historique_achats_credits_et_pass()
+#     except json.JSONDecodeError:
+#         return creer_historique_achats_credits_et_pass() 
+# def sauvegarder_historique_achats_credits_et_pass(achats_credits_et_pass):
+#     with open("historique_achats_credits_et_pass.json","w",encoding="utf_8") as f:
+#         json.dump(achats_credits_et_pass,f,indent=4,ensure_ascii=False)   
 #Fonction qui permet de creer le fichier solde.json pour le solde initial
 def creer_solde_initial():
     solde = {
@@ -174,6 +191,8 @@ def saisi_montant():
             if montant > solde:
                 print(f"\nVotre solde compte Orange Money est insuffisant: {solde} FCFA",)
                 return Menu_principal() 
+            elif montant == 0:
+                print("Vous ne pouvez pas effectuer cette transaction avec 0F")
             else:
                 Confirmer_Annuler_transaction()
                 choix=Faire_un_choix()
@@ -227,19 +246,22 @@ def Annuler_un_transfert_vers_un_compte_OM():
         match choix:
             case 1:
                 dernier_transaction=Liste_transactions[-1]
-                Liste_transactions.remove(dernier_transaction)
-                accrediter_solde(dernier_transaction["montant"])
-                dernier_transaction["statut"]="annulée"
-                Liste_transactions.append(dernier_transaction)
-                sauvegarde_transactions(Liste_transactions)
-                print("Le transfere a été annuler avec succes et votre solde est de: ",solde)
-                Retour_au_Menu_precedent()
-                choix_retour=Faire_un_choix()
-                match choix_retour:
-                    case 9|0:
-                        return Menu_principal()
-                    case _:
-                        return Menu_principal() 
+                if dernier_transaction["statut"]=="annulée":
+                    print("Dernière transfert dèja annulée")
+                else:
+                    Liste_transactions.remove(dernier_transaction)
+                    accrediter_solde(dernier_transaction["montant"])
+                    dernier_transaction["statut"]="annulée"
+                    Liste_transactions.append(dernier_transaction)
+                    sauvegarde_transactions(Liste_transactions)
+                    print("Le transfere a été annuler avec succes et votre solde est de: ",solde)
+                    Retour_au_Menu_precedent()
+                    choix_retour=Faire_un_choix()
+                    match choix_retour:
+                        case 9|0:
+                            return Menu_principal()
+                        case _:
+                            return Menu_principal() 
             case 0:
                 return Menu_principal()
             case _:
